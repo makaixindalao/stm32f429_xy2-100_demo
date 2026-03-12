@@ -1,0 +1,25 @@
+# Build output
+build/
+
+# Keil MDK-ARM build artifacts
+MDK-ARM/xy2_test/
+MDK-ARM/*.lst
+MDK-ARM/RTE/
+MDK-ARM/DebugConfig/
+MDK-ARM/EventRecorderStub.scvd
+MDK-ARM/*.uvguix.*
+
+# STM32CubeMX
+.mxproject
+*.mxproject
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Debug
+*.log
