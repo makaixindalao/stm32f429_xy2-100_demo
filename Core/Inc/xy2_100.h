@@ -17,6 +17,9 @@ extern "C" {
 
 /* 修改记录:
  * - 2026-03-11 mkx: 从xy2_comm.h/xy2_comm_cfg.h合并移植，仅保留发送驱动
+ * - 2026-03-12 mkx: 重构为TIM4双DMA + DBM驱动，移除逐位中断发送
+ * - 2026-03-12 mkx: 修复DMA1无法访问GPIO的总线矩阵限制，改用TIM8从定时器+DMA2
+ * - 2026-03-12 mkx: 修复F429外部时钟模式+ARR=0不产生UPDATE，TIM8改用内部时钟+触发模式
  */
 
 /*======================== 协议常量定义 ========================*/
@@ -71,6 +74,44 @@ typedef struct
 
 #ifndef XY2_CLK_GPIO_CLK_ENABLE
 #define XY2_CLK_GPIO_CLK_ENABLE()        __HAL_RCC_GPIOD_CLK_ENABLE()
+#endif
+
+/*======================== DMA触发定时器（TIM8从定时器） ========================*/
+/*
+ * mkx 2026-03-12: STM32F4总线矩阵限制——DMA1外设端口未接入bus matrix，
+ * 无法访问AHB1外设(GPIO)。必须使用DMA2，而DMA2仅由APB2定时器(TIM1/TIM8)触发。
+ * 方案: TIM4产生CLK PWM + TRGO=UPDATE，TIM8以触发模式(SMS=TRIGGER)从ITR2同步启动，
+ * TIM8使用APB2内部时钟独立运行在2MHz，TIM8_UP和TIM8_CC1分别触发DMA2两路通道。
+ */
+#ifndef XY2_DMA_TIMER_INSTANCE
+#define XY2_DMA_TIMER_INSTANCE           TIM8
+#endif
+
+/*======================== DMA配置（DMA2） ========================*/
+/* DMA配置: SYNC通道 — TIM8_UP → DMA2_Stream1_Channel7 */
+#ifndef XY2_DMA_SYNC_STREAM
+#define XY2_DMA_SYNC_STREAM              DMA2_Stream1
+#endif
+
+#ifndef XY2_DMA_SYNC_CHANNEL
+#define XY2_DMA_SYNC_CHANNEL             DMA_CHANNEL_7
+#endif
+
+#ifndef XY2_DMA_SYNC_IRQn
+#define XY2_DMA_SYNC_IRQn                DMA2_Stream1_IRQn
+#endif
+
+/* DMA配置: XY通道 — TIM8_CH1 → DMA2_Stream2_Channel0 */
+#ifndef XY2_DMA_XY_STREAM
+#define XY2_DMA_XY_STREAM                DMA2_Stream2
+#endif
+
+#ifndef XY2_DMA_XY_CHANNEL
+#define XY2_DMA_XY_CHANNEL               DMA_CHANNEL_0
+#endif
+
+#ifndef XY2_DMA_XY_IRQn
+#define XY2_DMA_XY_IRQn                  DMA2_Stream2_IRQn
 #endif
 
 /*======================== 数据输出配置 ========================*/
@@ -175,7 +216,7 @@ HAL_StatusTypeDef XY2_Init(void);
 
 /*
  * 函数: XY2_Start
- * 说明: 启动XY2-100数据发送（启动时钟与ISR数据流）
+ * 说明: 启动XY2-100数据发送（启动时钟与双DMA数据流）
  * 作者: mkx, 2026-03-11
  */
 HAL_StatusTypeDef XY2_Start(void);
@@ -189,7 +230,7 @@ HAL_StatusTypeDef XY2_Stop(void);
 
 /*
  * 函数: XY2_UpdatePosition
- * 说明: 更新XY坐标数据（16位有符号整数，范围±16384），同步更新发送缓冲区
+ * 说明: 更新XY坐标数据（16位有符号整数，范围±16384），同步更新DMA缓冲区
  * 作者: mkx, 2026-03-11
  */
 HAL_StatusTypeDef XY2_UpdatePosition(int16_t x, int16_t y);
@@ -221,13 +262,6 @@ uint8_t XY2_IsRunning(void);
  * 作者: mkx, 2026-03-11
  */
 int16_t XY2_ClampCoordinate(int16_t coord);
-
-/*
- * 函数: XY2_TIM4_IRQHandler
- * 说明: TIM4更新中断处理函数，由TIM4_IRQHandler调用，逐位输出SYNC/X/Y数据
- * 作者: mkx, 2026-03-11
- */
-void XY2_TIM4_IRQHandler(void);
 
 #ifdef __cplusplus
 }

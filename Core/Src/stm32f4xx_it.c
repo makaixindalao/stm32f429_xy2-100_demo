@@ -22,7 +22,6 @@
 #include "stm32f4xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "xy2_100.h"   /* mkx 2026-03-11: TIM4中断转发至XY2驱动 */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -203,12 +202,32 @@ void SysTick_Handler(void)
 
 /*
  * 函数: TIM4_IRQHandler
- * 说明: TIM4全局中断入口，转发至XY2-100驱动的更新中断处理
- * 作者: mkx, 2026-03-11
+ * 说明: TIM4仅输出CLK PWM和TRGO驱动TIM8，仅清除UIF标志，保留共享向量其他源
+ * 作者: mkx, 2026-03-12
+ * 修改: mkx, 2026-03-13: 改为定向清除UIF，避免吞掉共享向量上其他中断源的pending标志
  */
 void TIM4_IRQHandler(void)
 {
-    XY2_TIM4_IRQHandler();
+    TIM4->SR = ~TIM_SR_UIF;
+}
+
+/*
+ * 函数: TIM8_UP_TIM13_IRQHandler
+ * 说明: 此向量由TIM8 Update和TIM13共用，分别清除各自UIF，避免共享向量持续pending
+ * 作者: mkx, 2026-03-12
+ * 修改: mkx, 2026-03-13: 分别检查TIM8/TIM13 UIF，仅清除命中的源，兼容共享向量
+ */
+void TIM8_UP_TIM13_IRQHandler(void)
+{
+    if ((TIM8->SR & TIM_SR_UIF) != 0U)
+    {
+        TIM8->SR = ~TIM_SR_UIF;
+    }
+
+    if ((TIM13->SR & TIM_SR_UIF) != 0U)
+    {
+        TIM13->SR = ~TIM_SR_UIF;
+    }
 }
 
 /* USER CODE END 1 */

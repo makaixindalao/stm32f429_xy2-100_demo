@@ -127,4 +127,25 @@ void HAL_TIM_PWM_MspDeInit(TIM_HandleTypeDef* htim_pwm)
 
 /* USER CODE BEGIN 1 */
 
+/*
+ * 函数: HAL_TIM_Base_MspInit
+ * 说明: TIM8从定时器时钟使能(XY2-100 DMA触发源)
+ * 作者: mkx, 2026-03-12
+ */
+void HAL_TIM_Base_MspInit(TIM_HandleTypeDef* htim_base)
+{
+  if(htim_base->Instance==TIM8)
+  {
+    __HAL_RCC_TIM8_CLK_ENABLE();
+  }
+}
+
+void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef* htim_base)
+{
+  if(htim_base->Instance==TIM8)
+  {
+    __HAL_RCC_TIM8_CLK_DISABLE();
+  }
+}
+
 /* USER CODE END 1 */
